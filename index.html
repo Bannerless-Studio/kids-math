@@ -1389,8 +1389,10 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
           </div>
         </div>
         <div class="btn-stack">
-          <button class="primary-btn" onclick="window.__startStage(${round.stage})">${s.playAgain}</button>
-          ${round.stage < 5 ? `<button class="secondary-btn" onclick="window.__startStage(${nextSt})">${s.nextStage} →</button>` : ''}
+          ${round.stage < 5
+            ? `<button class="primary-btn" onclick="window.__startStage(${nextSt})">${s.nextStage} →</button>
+          <button class="secondary-btn" onclick="window.__startStage(${round.stage})">${s.playAgain}</button>`
+            : `<button class="primary-btn" onclick="window.__startStage(${round.stage})">${s.playAgain}</button>`}
           <button class="secondary-btn" onclick="window.__goHome()">${s.allStages}</button>
         </div>
       </div>
