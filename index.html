@@ -160,7 +160,11 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
   margin-bottom:14px;
 }
-.prompt-text{font-size:17px;font-weight:600;color:var(--muted)}
+.prompt-text{font-size:17px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.retry-pill{
+  font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;
+  background:var(--amber-soft);color:var(--amber);border:1px solid #f4d092;
+}
 .speak-btn{
   display:inline-flex;align-items:center;gap:6px;
   height:42px;padding:0 14px;border-radius:999px;
@@ -438,9 +442,11 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       listen: 'Listen',
       tryAgain: 'Try again — look closely!',
       revealAndSwap: ans => `Answer: ${ans} — let's try a new one!`,
+      retrySoon: 'Well done! We\'ll try that without dots soon!',
+      fromMemory: 'From memory',
       praise: ['Well done!', 'Great job!', 'Brilliant!'],
       roundDone: 'Round complete!',
-      roundSub: 'You finished all 8 questions.',
+      roundSub: n => `You finished all ${n} questions.`,
       firstTry: 'First try',
       solved: 'Solved',
       rounds: 'Rounds',
@@ -494,9 +500,11 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       listen: 'শোনো',
       tryAgain: 'আবার চেষ্টা করো!',
       revealAndSwap: ans => `উত্তর: ${ans} — চলো নতুন একটি দেখি!`,
+      retrySoon: 'দারুণ! একটু পর ডট ছাড়া আবার করবো!',
+      fromMemory: 'মনে করে বলো',
       praise: ['খুব ভালো!', 'দারুণ!', 'সাবাশ!'],
       roundDone: 'রাউন্ড শেষ!',
-      roundSub: 'তুমি সব ৮টি প্রশ্ন করে ফেলেছো।',
+      roundSub: n => `তুমি সব ${n}টি প্রশ্ন করে ফেলেছো।`,
       firstTry: 'প্রথম বারেই ঠিক',
       solved: 'সমাধান',
       rounds: 'রাউন্ড',
@@ -1000,6 +1008,27 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     round.feedbackAns = null;
   }
 
+  function queueMemoryRetry(q, afterIdx, gap, ensureBuf = false) {
+    if (!q || q.kind === 'count' || (q.requeues || 0) >= 2) return false;
+    const retry = {
+      ...q,
+      showDots: false,
+      requeues: (q.requeues || 0) + 1,
+      isRetry: true
+    };
+    if (retry.kind === 'compare') retry.nums = shuffle(retry.nums || [retry.a, retry.b]);
+    else retry.choices = shuffle(retry.choices);
+
+    if (ensureBuf && round.questions.length - 1 <= afterIdx && round.questions.length < 14) {
+      let buf = genStageQuestion(round.stage);
+      for (let g = 0; g < 15 && buf.key === q.key; g++) buf = genStageQuestion(round.stage);
+      round.questions.push(buf);
+    }
+    const insertAt = Math.min(round.questions.length, afterIdx + gap);
+    round.questions.splice(insertAt, 0, retry);
+    return true;
+  }
+
   function answerChoice(val) {
     if (!round || round.solved || round.cooldown) return;
     const curRound = round;
@@ -1007,10 +1036,11 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     const q = round.questions[curIdx];
     if (val === q.ans) {
       const wasFirst = round.missesThisQ === 0 && !round.assisted;
+      const queuedRetry = round.assisted ? queueMemoryRetry(q, curIdx, 3, true) : false;
       round.solved = true;
       if (wasFirst) round.firstTryCount += 1;
-      round.feedback = pick(t().praise);
-      round.feedbackKind = 'ok';
+      round.feedback = queuedRetry ? t().retrySoon : pick(t().praise);
+      round.feedbackKind = queuedRetry ? 'retrySoon' : 'ok';
       round.feedbackAns = null;
       recordFact(q, wasFirst);
       fxCorrect();
@@ -1039,7 +1069,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
           render();
           speakPraise();
         }
-      }, 950);
+      }, queuedRetry ? 1250 : 950);
     } else {
       round.missesThisQ += 1;
       round.cooldown = true;
@@ -1059,6 +1089,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
             fresh = genStageQuestion(round.stage);
           }
           round.questions[curIdx] = fresh;
+          queueMemoryRetry(q, curIdx, 2, false);
           resetQuestionState();
           render();
           if (state.readAloud) {
@@ -1325,7 +1356,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       </div>
       <div class="question-card">
         <div class="prompt-row">
-          <div class="prompt-text">${prompt}</div>
+          <div class="prompt-text">${prompt}${q.isRetry ? `<span class="retry-pill">↻ ${s.fromMemory}</span>` : ''}</div>
           <button class="speak-btn" onclick="window.__speakQ()">🔊 ${s.listen}</button>
         </div>
         ${bodyHtml}
@@ -1342,7 +1373,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       <div class="card complete-card">
         <div class="trophy">🌟</div>
         <h2>${s.roundDone}</h2>
-        <p>${s.roundSub}</p>
+        <p>${s.roundSub(fmtNum(round.questions.length))}</p>
         <div class="stat-row">
           <div class="stat-box">
             <div class="stat-val">${fmtNum(round.firstTryCount)}/${fmtNum(round.questions.length)}</div>
@@ -1469,6 +1500,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     stopAudio();
     if (round && round.feedbackKind === 'try') round.feedback = t().tryAgain;
     else if (round && round.feedbackKind === 'swap' && round.feedbackAns != null) round.feedback = t().revealAndSwap(fmtNum(round.feedbackAns));
+    else if (round && round.feedbackKind === 'retrySoon') round.feedback = t().retrySoon;
     else if (round && round.feedbackKind === 'ok') round.feedback = pick(t().praise);
     render();
     if (tab === 'play' && screen === 'round' && round && state.readAloud) {
