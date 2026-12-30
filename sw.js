@@ -1,4 +1,4 @@
-const CACHE = 'kids-math-v4';
+const CACHE = 'kids-math-v5';
 const ASSETS = [
   './',
   './index.html',

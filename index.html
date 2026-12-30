@@ -325,8 +325,9 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);
 }
 .mastery-row:last-child{border-bottom:none}
-.bar-track{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:6px}
-.bar-fill{height:100%;background:var(--accent);border-radius:999px;transition:width .3s}
+.bar-track{position:relative;height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.bar-fill-soft{position:absolute;top:0;left:0;bottom:0;background:rgba(13,138,95,0.28);border-radius:999px;transition:width .3s}
+.bar-fill{position:relative;height:100%;background:var(--accent);border-radius:999px;transition:width .3s}
 
 .weak-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .weak-chip{
@@ -938,6 +939,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       questions: shuffle(questions),
       idx: 0,
       firstTryCount: 0,
+      recordedCount: 0,
       missesThisQ: 0,
       assisted: false,
       cooldown: false,
@@ -1038,11 +1040,14 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       const wasFirst = round.missesThisQ === 0 && !round.assisted;
       const queuedRetry = round.assisted ? queueMemoryRetry(q, curIdx, 3, true) : false;
       round.solved = true;
-      if (wasFirst) round.firstTryCount += 1;
       round.feedback = queuedRetry ? t().retrySoon : pick(t().praise);
       round.feedbackKind = queuedRetry ? 'retrySoon' : 'ok';
       round.feedbackAns = null;
-      recordFact(q, wasFirst);
+      if (!queuedRetry) {
+        round.recordedCount += 1;
+        if (wasFirst) round.firstTryCount += 1;
+        recordFact(q, wasFirst);
+      }
       fxCorrect();
       render();
       if (wasFirst && Math.random() < 0.55) {
@@ -1369,14 +1374,15 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   function renderComplete() {
     const s = t();
     const nextSt = Math.min(5, round.stage + 1);
+    const totalDone = round.recordedCount || round.questions.length;
     return `
       <div class="card complete-card">
         <div class="trophy">🌟</div>
         <h2>${s.roundDone}</h2>
-        <p>${s.roundSub(fmtNum(round.questions.length))}</p>
+        <p>${s.roundSub(fmtNum(totalDone))}</p>
         <div class="stat-row">
           <div class="stat-box">
-            <div class="stat-val">${fmtNum(round.firstTryCount)}/${fmtNum(round.questions.length)}</div>
+            <div class="stat-val">${fmtNum(round.firstTryCount)}/${fmtNum(totalDone)}</div>
             <div class="stat-lbl">${s.firstTry}</div>
           </div>
           <div class="stat-box">
@@ -1406,16 +1412,17 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
 
     const masteryHtml = s.stages.map(st => {
       const stat = state.stageStats[st.id];
-      const pct = Math.min(100, Math.round((stat.solved / 16) * 100));
+      const pct = Math.min(100, Math.round((stat.firstTry / 16) * 100));
+      const softPct = Math.min(100, Math.round((stat.solved / 16) * 100));
       const sAcc = stat.solved ? Math.round((stat.firstTry / stat.solved) * 100) : 0;
       return `
         <div class="mastery-row">
           <div style="flex:1">
             <div style="display:flex;justify-content:space-between;font-weight:600;font-size:14px">
               <span>${fmtNum(st.id)}. ${st.title}</span>
-              <span style="color:var(--muted)">${fmtNum(stat.solved)} · ${fmtNum(sAcc)}%</span>
+              <span style="color:var(--muted)">${fmtNum(stat.firstTry)}/${fmtNum(stat.solved)} · ${fmtNum(sAcc)}%</span>
             </div>
-            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <div class="bar-track"><div class="bar-fill-soft" style="width:${softPct}%"></div><div class="bar-fill" style="width:${pct}%"></div></div>
           </div>
           <button class="secondary-btn" style="min-height:36px;padding:6px 12px;font-size:13px" onclick="window.__startStage(${st.id})">${s.practice}</button>
         </div>`;
