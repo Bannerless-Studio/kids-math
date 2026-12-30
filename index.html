@@ -261,23 +261,37 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
 .choice-btn.wrong{
   opacity:0.28;background:var(--surface-2);box-shadow:none;transform:none;cursor:default;
 }
+.choice-btn.shake,.compare-card.shake{
+  border-color:var(--amber);background:var(--amber-soft);
+  animation:softShake .42s ease;
+}
+.choices-grid.cooling .choice-btn,.compare-grid.cooling .compare-card{
+  pointer-events:none;
+}
+@keyframes softShake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
 
 /* Compare cards */
 .compare-grid{
-  display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:100%;margin-top:6px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin-top:6px;
 }
 .compare-card{
-  min-height:132px;border-radius:20px;background:var(--surface);
+  min-height:118px;border-radius:18px;background:var(--surface);
   border:2px solid var(--border);box-shadow:0 4px 0 #dfe4e1;
-  padding:16px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:14px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
   transition:transform .1s,background .15s,border-color .15s,opacity .2s;
 }
 .compare-card:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #dfe4e1}
 .compare-card.correct{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 4px 0 var(--accent-dark)}
 .compare-card.wrong{opacity:0.28;box-shadow:none}
-.compare-num{font-size:48px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.mini-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:110px}
-.mini-dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.compare-num{font-size:38px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.mini-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:86px}
+.mini-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .compare-card.correct .mini-dot{background:#fff}
 
 .feedback-banner{
@@ -423,6 +437,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       hideDots: 'Hide dots',
       listen: 'Listen',
       tryAgain: 'Try again — look closely!',
+      revealAndSwap: ans => `Answer: ${ans} — let's try a new one!`,
       praise: ['Well done!', 'Great job!', 'Brilliant!'],
       roundDone: 'Round complete!',
       roundSub: 'You finished all 8 questions.',
@@ -478,6 +493,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       hideDots: 'ডট লুকাও',
       listen: 'শোনো',
       tryAgain: 'আবার চেষ্টা করো!',
+      revealAndSwap: ans => `উত্তর: ${ans} — চলো নতুন একটি দেখি!`,
       praise: ['খুব ভালো!', 'দারুণ!', 'সাবাশ!'],
       roundDone: 'রাউন্ড শেষ!',
       roundSub: 'তুমি সব ৮টি প্রশ্ন করে ফেলেছো।',
@@ -719,20 +735,23 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
           showDots: true
         };
       } else {
-        const a = randInt(2, 20);
-        let b = a;
-        while (b === a) b = randInt(Math.max(1, a - 6), Math.min(20, a + 6));
+        const base = randInt(3, 18);
+        const lo = Math.max(1, base - 6);
+        const hi = Math.min(20, base + 6);
+        const set = new Set([base]);
+        let g = 0;
+        while (set.size < 3 && g++ < 50) set.add(randInt(lo, hi));
+        const nums = shuffle([...set]);
         const mode = Math.random() < 0.5 ? 'bigger' : 'smaller';
-        const ans = mode === 'bigger' ? Math.max(a, b) : Math.min(a, b);
+        const ans = mode === 'bigger' ? Math.max(...nums) : Math.min(...nums);
         return {
-          key: `cmp:${mode}:${Math.min(a,b)}:${Math.max(a,b)}`,
+          key: `cmp:${mode}:${[...nums].sort((x, y) => x - y).join(':')}`,
           stage: 2,
           kind: 'compare',
           mode,
-          a,
-          b,
+          nums,
           ans,
-          showDots: state.alwaysDots || st.solved < 6
+          showDots: state.alwaysDots || st.solved < 4
         };
       }
     }
@@ -740,7 +759,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       const ans = randInt(2, 10);
       const a = randInt(1, ans - 1);
       const b = ans - a;
-      const autoVisual = state.alwaysDots || st.solved < 10;
+      const autoVisual = state.alwaysDots || st.solved < 6;
       return {
         key: `add:${a}+${b}`,
         stage: 3,
@@ -758,7 +777,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       const a = randInt(3, 10);
       const b = randInt(1, a - 1);
       const ans = a - b;
-      const autoVisual = state.alwaysDots || st.solved < 10;
+      const autoVisual = state.alwaysDots || st.solved < 6;
       return {
         key: `sub:${a}-${b}`,
         stage: 4,
@@ -816,7 +835,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
           total,
           ans,
           choices: makeChoices(ans, 1, 12),
-          showDots: state.alwaysDots || st.solved < 8
+          showDots: state.alwaysDots
         };
       } else {
         const total = randInt(5, 12);
@@ -831,7 +850,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
           total: rem,
           ans,
           choices: makeChoices(ans, 1, 12),
-          showDots: state.alwaysDots || st.solved < 8
+          showDots: state.alwaysDots
         };
       }
     }
@@ -840,7 +859,17 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   function rebuildWeakQuestion(key, info) {
     if (info && info.qData) {
       const q = { ...info.qData };
-      if (q.kind !== 'compare') {
+      if (q.kind === 'compare') {
+        if (!Array.isArray(q.nums) || q.nums.length < 3) {
+          const set = new Set([q.a, q.b].filter(v => typeof v === 'number'));
+          let g = 0;
+          while (set.size < 3 && g++ < 40) set.add(randInt(1, 20));
+          q.nums = shuffle([...set]);
+          q.ans = q.mode === 'bigger' ? Math.max(...q.nums) : Math.min(...q.nums);
+        } else {
+          q.nums = shuffle(q.nums);
+        }
+      } else {
         const maxV = q.stage === 1 || q.stage === 3 || q.stage === 4 ? 10 : 20;
         const minV = q.kind === 'sub' ? 0 : 1;
         q.choices = makeChoices(q.ans, minV, maxV);
@@ -901,11 +930,15 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       questions: shuffle(questions),
       idx: 0,
       firstTryCount: 0,
-      wrongChosen: new Set(),
+      missesThisQ: 0,
+      assisted: false,
+      cooldown: false,
+      shakeVal: null,
       countedSet: new Set(),
       solved: false,
       feedback: '',
-      feedbackKind: ''
+      feedbackKind: '',
+      feedbackAns: null
     };
     tab = 'play';
     screen = 'round';
@@ -917,6 +950,23 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     }
   }
 
+  function packFactData(q) {
+    return {
+      key: q.key, stage: q.stage, kind: q.kind,
+      a: q.a, b: q.b, nums: q.nums, ans: q.ans, mode: q.mode, op: q.op, total: q.total,
+      item: q.item, itemA: q.itemA, itemB: q.itemB
+    };
+  }
+
+  function recordMissOnly(q) {
+    const cur = state.facts[q.key] || { misses: 0, hits: 0, stage: q.stage, qData: q };
+    cur.misses += 1;
+    cur.stage = q.stage;
+    cur.qData = packFactData(q);
+    state.facts[q.key] = cur;
+    saveState();
+  }
+
   function recordFact(q, wasFirstTry) {
     const cur = state.facts[q.key] || { misses: 0, hits: 0, stage: q.stage, qData: q };
     if (wasFirstTry) {
@@ -926,11 +976,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       cur.misses += 1;
     }
     cur.stage = q.stage;
-    cur.qData = {
-      key: q.key, stage: q.stage, kind: q.kind,
-      a: q.a, b: q.b, ans: q.ans, mode: q.mode, op: q.op, total: q.total,
-      item: q.item, itemA: q.itemA, itemB: q.itemB
-    };
+    cur.qData = packFactData(q);
     state.facts[q.key] = cur;
     state.totalSolved += 1;
     if (wasFirstTry) state.totalFirstTry += 1;
@@ -942,15 +988,30 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     saveState();
   }
 
+  function resetQuestionState() {
+    round.missesThisQ = 0;
+    round.assisted = false;
+    round.cooldown = false;
+    round.shakeVal = null;
+    round.countedSet = new Set();
+    round.solved = false;
+    round.feedback = '';
+    round.feedbackKind = '';
+    round.feedbackAns = null;
+  }
+
   function answerChoice(val) {
-    if (!round || round.solved) return;
-    const q = round.questions[round.idx];
+    if (!round || round.solved || round.cooldown) return;
+    const curRound = round;
+    const curIdx = round.idx;
+    const q = round.questions[curIdx];
     if (val === q.ans) {
-      const wasFirst = round.wrongChosen.size === 0;
+      const wasFirst = round.missesThisQ === 0 && !round.assisted;
       round.solved = true;
       if (wasFirst) round.firstTryCount += 1;
       round.feedback = pick(t().praise);
       round.feedbackKind = 'ok';
+      round.feedbackAns = null;
       recordFact(q, wasFirst);
       fxCorrect();
       render();
@@ -960,18 +1021,14 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
         speakNumber(q.ans);
       }
       setTimeout(() => {
-        if (!round || screen !== 'round') return;
+        if (round !== curRound || screen !== 'round') return;
         if (round.idx + 1 < round.questions.length) {
           round.idx += 1;
-          round.wrongChosen = new Set();
-          round.countedSet = new Set();
-          round.solved = false;
-          round.feedback = '';
-          round.feedbackKind = '';
+          resetQuestionState();
           render();
           if (state.readAloud) {
             setTimeout(() => {
-              if (screen === 'round' && round) speakQuestion(round.questions[round.idx]);
+              if (round === curRound && screen === 'round') speakQuestion(round.questions[round.idx]);
             }, 180);
           }
         } else {
@@ -984,14 +1041,45 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
         }
       }, 950);
     } else {
-      const firstMiss = round.wrongChosen.size === 0;
-      round.wrongChosen.add(val);
-      q.showDots = true; // gently reveal visual helper on miss
-      round.feedback = t().tryAgain;
-      round.feedbackKind = 'try';
+      round.missesThisQ += 1;
+      round.cooldown = true;
+      round.shakeVal = val;
       fxWrong();
-      if (firstMiss) playClips([`${state.lang}_try`]);
-      render();
+      if (round.missesThisQ >= 2) {
+        recordMissOnly(q);
+        round.feedback = t().revealAndSwap(fmtNum(q.ans));
+        round.feedbackKind = 'swap';
+        round.feedbackAns = q.ans;
+        render();
+        speakNumber(q.ans);
+        setTimeout(() => {
+          if (round !== curRound || screen !== 'round' || round.idx !== curIdx) return;
+          let fresh = genStageQuestion(round.stage);
+          for (let g = 0; g < 20 && fresh.key === q.key; g++) {
+            fresh = genStageQuestion(round.stage);
+          }
+          round.questions[curIdx] = fresh;
+          resetQuestionState();
+          render();
+          if (state.readAloud) {
+            setTimeout(() => {
+              if (round === curRound && screen === 'round') speakQuestion(round.questions[round.idx]);
+            }, 180);
+          }
+        }, 1350);
+      } else {
+        round.feedback = t().tryAgain;
+        round.feedbackKind = 'try';
+        round.feedbackAns = null;
+        playClips([`${state.lang}_try`]);
+        render();
+        setTimeout(() => {
+          if (round !== curRound || screen !== 'round' || round.idx !== curIdx) return;
+          round.cooldown = false;
+          round.shakeVal = null;
+          render();
+        }, 800);
+      }
     }
   }
 
@@ -1011,9 +1099,11 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   }
 
   function toggleDots() {
-    if (!round) return;
+    if (!round || round.solved) return;
     const q = round.questions[round.idx];
-    q.showDots = !q.showDots;
+    const next = !q.showDots;
+    q.showDots = next;
+    if (next) round.assisted = true;
     fxTap();
     render();
   }
@@ -1021,7 +1111,10 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
   function formatFactLabel(q) {
     if (!q) return '';
     if (q.kind === 'count') return `${t().howMany} (${fmtNum(q.ans)})`;
-    if (q.kind === 'compare') return `${fmtNum(q.a)} vs ${fmtNum(q.b)}`;
+    if (q.kind === 'compare') {
+      const list = Array.isArray(q.nums) ? q.nums : [q.a, q.b];
+      return list.map(fmtNum).join(' · ');
+    }
     if (q.kind === 'add') return `${fmtNum(q.a)} + ${fmtNum(q.b)} = ${fmtNum(q.ans)}`;
     if (q.kind === 'sub') return `${fmtNum(q.a)} − ${fmtNum(q.b)} = ${fmtNum(q.ans)}`;
     if (q.kind === 'missing') return `${fmtNum(q.a)} ${q.op} ${fmtNum(q.ans)} = ${fmtNum(q.total)}`;
@@ -1050,7 +1143,8 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
         const inner = cell.emoji
           ? `<span class="cell-item">${cell.emoji}</span>`
           : `<span class="dot-circle ${cell.color || ''}"></span>`;
-        html += `<div class="${cls.join(' ')}" ${click}>${inner}</div>`;
+        const badge = counted ? `<span class="cell-badge">✓</span>` : '';
+        html += `<div class="${cls.join(' ')}" ${click}>${inner}${badge}</div>`;
       }
     }
     html += `</div>`;
@@ -1064,10 +1158,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
       const frames = q.ans <= 10
         ? renderTenFrame(list, 0)
         : renderTenFrame(list.slice(0, 10), 0) + renderTenFrame(list.slice(10), 10);
-      const pill = round.countedSet.size > 0
-        ? t().counted(fmtNum(round.countedSet.size))
-        : t().tapToCount;
-      return `<div class="visual-area"><div class="frames-wrap">${frames}</div><div class="count-pill">${pill}</div></div>`;
+      return `<div class="visual-area"><div class="frames-wrap">${frames}</div><div class="count-pill">${t().tapToCount}</div></div>`;
     }
     if (q.kind === 'add') {
       const list = [
@@ -1198,15 +1289,17 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     }
 
     let answerHtml = '';
+    const coolCls = round.cooldown ? ' cooling' : '';
     if (q.kind === 'compare') {
       const renderMini = n => q.showDots
         ? `<div class="mini-dots">${Array.from({ length: n }, () => '<span class="mini-dot"></span>').join('')}</div>`
         : '';
+      const nums = Array.isArray(q.nums) ? q.nums : [q.a, q.b];
       answerHtml = `
-        <div class="compare-grid">
-          ${[q.a, q.b].map(v => {
-            const cls = round.solved && v === q.ans ? 'correct' : round.wrongChosen.has(v) ? 'wrong' : '';
-            const dis = round.solved || round.wrongChosen.has(v) ? 'disabled' : '';
+        <div class="compare-grid${coolCls}">
+          ${nums.map(v => {
+            const cls = round.solved && v === q.ans ? 'correct' : round.shakeVal === v ? 'shake' : '';
+            const dis = round.solved ? 'disabled' : '';
             return `<button class="compare-card ${cls}" data-val="${v}" ${dis} onclick="window.__answer(${v})">
               <div class="compare-num">${fmtNum(v)}</div>
               ${renderMini(v)}
@@ -1215,10 +1308,10 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
         </div>`;
     } else {
       answerHtml = `
-        <div class="choices-grid">
+        <div class="choices-grid${coolCls}">
           ${q.choices.map(v => {
-            const cls = round.solved && v === q.ans ? 'correct' : round.wrongChosen.has(v) ? 'wrong' : '';
-            const dis = round.solved || round.wrongChosen.has(v) ? 'disabled' : '';
+            const cls = round.solved && v === q.ans ? 'correct' : round.shakeVal === v ? 'shake' : '';
+            const dis = round.solved ? 'disabled' : '';
             return `<button class="choice-btn ${cls}" data-val="${v}" ${dis} onclick="window.__answer(${v})">${fmtNum(v)}</button>`;
           }).join('')}
         </div>`;
@@ -1238,7 +1331,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
         ${bodyHtml}
       </div>
       ${answerHtml}
-      <div class="feedback-banner ${round.feedbackKind}">${round.feedback}</div>
+      <div class="feedback-banner ${round.feedbackKind === 'try' || round.feedbackKind === 'swap' ? 'try' : ''}">${round.feedback}</div>
     `;
   }
 
@@ -1375,6 +1468,7 @@ body.lang-bn .section-label{text-transform:none;letter-spacing:0;font-size:14px}
     saveState();
     stopAudio();
     if (round && round.feedbackKind === 'try') round.feedback = t().tryAgain;
+    else if (round && round.feedbackKind === 'swap' && round.feedbackAns != null) round.feedback = t().revealAndSwap(fmtNum(round.feedbackAns));
     else if (round && round.feedbackKind === 'ok') round.feedback = pick(t().praise);
     render();
     if (tab === 'play' && screen === 'round' && round && state.readAloud) {
